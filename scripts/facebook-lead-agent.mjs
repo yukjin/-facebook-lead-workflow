@@ -8,8 +8,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const DEFAULT_CONFIG = 'config/agent.config.json';
-const FALLBACK_CONFIG = 'config/agent.config.example.json';
+const DEFAULT_CONFIG = 'skills/facebook-lead-workflow/references/agent.config.json';
+const FALLBACK_CONFIG = 'skills/facebook-lead-workflow/references/agent.config.example.json';
 const POST_TYPES = new Set(['group_post', 'photo', 'permalink', 'inline_post', 'story', 'comment_thread', 'unknown']);
 const DEFAULT_ALLOWED_POST_TYPES = ['group_post', 'photo', 'permalink', 'inline_post'];
 const DEFAULT_CANDIDATES_PER_TARGET_COMMENT = 6;
@@ -53,8 +53,8 @@ function printHelp() {
 
 用法：
   node skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --login
-  node skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --dry-run --config config/agent.config.json
-  node skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --post --config config/agent.config.json --decisions state/tmp/decisions.json
+  node skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --dry-run --config skills/facebook-lead-workflow/references/agent.config.json
+  node skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --post --config skills/facebook-lead-workflow/references/agent.config.json --decisions state/tmp/decisions.json
 
 选项：
   --date YYYY-MM-DD   覆盖本次运行用于报告和状态记录的日期。
@@ -1484,7 +1484,7 @@ function uploadLarkReport(config, run) {
 async function runAgent(args, config) {
   const activeGroups = config.groups.filter((group) => group.enabled !== false);
   if (!activeGroups.length) {
-    throw new Error('No enabled groups. Edit config/agent.config.json and enable at least one group.');
+    throw new Error('No enabled groups. Edit skills/facebook-lead-workflow/references/agent.config.json and enable at least one group.');
   }
 
   const externalDecisionResult = loadDecisionFile(args.decisions);

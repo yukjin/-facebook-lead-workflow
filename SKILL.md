@@ -18,13 +18,13 @@ npm run dry-run -- --decisions state/tmp/decisions-YYYY-MM-DD.json
 npm run daily -- --decisions state/tmp/decisions-YYYY-MM-DD.json
 ```
 
-先确认 `config/agent.config.json` 已存在并填入真实群组。未登录时运行 `login`。每日先跑 `dry-run` 采集候选帖并生成 `reports/YYYY-MM-DD.md` 和 `state/tmp/decision-request-*.json`；按请求里的 `schema` 生成 `state/tmp/decisions-YYYY-MM-DD.json`；再带决策文件复跑预览。只有用户明确要真实评论时，才运行 `daily -- --decisions ...`。`npm run daily` 不带 `--decisions` 只会生成新的决策请求，不会发布评论。
+先确认 `skills/facebook-lead-workflow/references/agent.config.json` 已存在并填入真实群组。未登录时运行 `login`。每日先跑 `dry-run` 采集候选帖并生成 `reports/YYYY-MM-DD.md` 和 `state/tmp/decision-request-*.json`；按请求里的 `schema` 生成 `state/tmp/decisions-YYYY-MM-DD.json`；再带决策文件复跑预览。只有用户明确要真实评论时，才运行 `daily -- --decisions ...`。`npm run daily` 不带 `--decisions` 只会生成新的决策请求，不会发布评论。
 
 配置中的 `posting.targetCommentsPerDay` 是每日尽量达成的评论目标；`posting.maxCommentsPerDay` 仍是不能突破的硬安全上限，目标必须小于等于上限。目标驱动只会加深候选采集和决策覆盖，不会降低 `minConfidence`、接受中高风险或评论不支持的页面类型。
 
 ## 规则
 
-- 以 `config/agent.config.json` 作为群组链接、目标链接、语言行为和限频的唯一配置来源。
+- 以 `skills/facebook-lead-workflow/references/agent.config.json` 作为群组链接、目标链接、语言行为和限频的唯一配置来源。
 - 保持 `state/` 私密；里面包含浏览器 profile、已见帖子状态、评论历史和运行日志。
 - 默认只回复招聘方/雇主发的招聘帖，不回复求职者找工作帖，除非配置和需求明确调整。
 - 真实评论前必须先执行每日目标、全局硬上限和单群每日限频。
