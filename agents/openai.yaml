@@ -1,0 +1,4 @@
+interface:
+  display_name: "Facebook 招聘群工作流"
+  short_description: "Facebook 招聘群每日获客流程"
+  default_prompt: "使用 $facebook-lead-workflow 执行当前项目 agent 的 Facebook 招聘群每日获客工作流。"

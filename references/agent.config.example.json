@@ -1,0 +1,34 @@
+{
+  "targetUrl": "https://myjob.com/",
+  "timezone": "Asia/Shanghai",
+  "chrome": {
+    "executablePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "profileDir": "state/chrome-profile",
+    "headless": false,
+    "slowMoMs": 80
+  },
+  "posting": {
+    "enabled": true,
+    "minConfidence": 0.78,
+    "maxCommentsPerDay": 5,
+    "maxCommentsPerGroupPerDay": 2,
+    "minDelayMs": 45000,
+    "maxDelayMs": 180000,
+    "maxReplyChars": 260,
+    "allowedPostTypes": ["group_post", "photo", "permalink", "inline_post"]
+  },
+  "scan": {
+    "maxPostsPerGroup": 20,
+    "scrollPasses": 3,
+    "postMaxAgeHours": 36,
+    "waitAfterNavigationMs": 4500
+  },
+  "groups": [
+    {
+      "name": "example-recruiting-group",
+      "url": "https://www.facebook.com/groups/example",
+      "enabled": false,
+      "maxCommentsPerDay": 1
+    }
+  ]
+}
