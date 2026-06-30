@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { chromium } from 'playwright-core';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
-const DEFAULT_CONFIG = 'skills/facebook-lead-workflow/references/agent.config.json';
-const FALLBACK_CONFIG = 'skills/facebook-lead-workflow/references/agent.config.example.json';
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const SKILL_DIR = resolve(SCRIPT_DIR, '..');
+const ROOT = findWorkspaceRoot(SCRIPT_DIR);
+const DEFAULT_CONFIG = 'references/agent.config.json';
+const FALLBACK_CONFIG = 'references/agent.config.example.json';
 const POST_TYPES = new Set(['group_post', 'photo', 'permalink', 'inline_post', 'story', 'comment_thread', 'unknown']);
 const DEFAULT_ALLOWED_POST_TYPES = ['group_post', 'photo', 'permalink', 'inline_post'];
 const DEFAULT_CANDIDATES_PER_TARGET_COMMENT = 6;
@@ -56,6 +57,10 @@ function printHelp() {
   node skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --dry-run --config skills/facebook-lead-workflow/references/agent.config.json
   node skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --post --config skills/facebook-lead-workflow/references/agent.config.json --decisions state/tmp/decisions.json
 
+云端 larkbot:
+  node .agents/skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --dry-run
+  node .agents/skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --post --decisions state/tmp/decisions.json
+
 选项：
   --date YYYY-MM-DD   覆盖本次运行用于报告和状态记录的日期。
   --max-posts N       临时降低本次运行的全局评论上限。
@@ -64,35 +69,62 @@ function printHelp() {
 `);
 }
 
-function readJson(path) {
-  return JSON.parse(readFileSync(resolve(ROOT, path), 'utf8'));
+function findWorkspaceRoot(startDir) {
+  let current = startDir;
+  while (true) {
+    if (existsSync(resolve(current, 'AGENTS.md'))) return current;
+    const parent = dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+  if (existsSync(resolve(process.cwd(), 'AGENTS.md'))) return process.cwd();
+  return resolve(SKILL_DIR, '../..');
+}
+
+function resolveWorkspacePath(path) {
+  return isAbsolute(path) ? path : resolve(ROOT, path);
+}
+
+function resolveSkillPath(path) {
+  return isAbsolute(path) ? path : resolve(SKILL_DIR, path);
+}
+
+function resolveConfigPath(path) {
+  if (isAbsolute(path)) return path;
+  const workspacePath = resolveWorkspacePath(path);
+  if (existsSync(workspacePath)) return workspacePath;
+  return resolveSkillPath(path);
+}
+
+function readJsonFile(path) {
+  return JSON.parse(readFileSync(path, 'utf8'));
 }
 
 function loadConfig(configPath) {
-  const absolute = resolve(ROOT, configPath);
+  const absolute = resolveConfigPath(configPath);
   if (!existsSync(absolute)) {
-    const fallback = resolve(ROOT, FALLBACK_CONFIG);
+    const fallback = resolveConfigPath(FALLBACK_CONFIG);
     if (!existsSync(fallback)) {
       throw new Error(`Missing config: ${configPath}`);
     }
     console.warn(`Config ${configPath} not found; using ${FALLBACK_CONFIG}. Copy it before a live run.`);
-    return readJson(FALLBACK_CONFIG);
+    return readJsonFile(fallback);
   }
-  return readJson(configPath);
+  return readJsonFile(absolute);
 }
 
 function ensureDir(path) {
-  mkdirSync(resolve(ROOT, path), { recursive: true });
+  mkdirSync(resolveWorkspacePath(path), { recursive: true });
 }
 
 function writeJson(path, data) {
-  const absolute = resolve(ROOT, path);
+  const absolute = resolveWorkspacePath(path);
   mkdirSync(dirname(absolute), { recursive: true });
   writeFileSync(absolute, `${JSON.stringify(data, null, 2)}\n`);
 }
 
 function readState(path, fallback) {
-  const absolute = resolve(ROOT, path);
+  const absolute = resolveWorkspacePath(path);
   if (!existsSync(absolute)) return fallback;
   return JSON.parse(readFileSync(absolute, 'utf8'));
 }
@@ -251,13 +283,30 @@ function scanBudgetForGroup({ config, dailyState }) {
 
 async function launchContext(config) {
   ensureDir(config.chrome.profileDir);
-  return chromium.launchPersistentContext(resolve(ROOT, config.chrome.profileDir), {
+  const chromium = await loadChromium();
+  return chromium.launchPersistentContext(resolveWorkspacePath(config.chrome.profileDir), {
     executablePath: config.chrome.executablePath,
     headless: Boolean(config.chrome.headless),
     slowMo: Number(config.chrome.slowMoMs ?? 0),
     viewport: { width: 1440, height: 1100 },
     args: ['--disable-blink-features=AutomationControlled']
   });
+}
+
+async function loadChromium() {
+  try {
+    return (await import('playwright-core')).chromium;
+  } catch (error) {
+    const message = String(error?.message ?? error);
+    throw new Error(
+      [
+        'Missing dependency: playwright-core.',
+        'Local project: run npm install before using login/dry-run/daily.',
+        'larkbot cloud: this agent can only upload AGENTS.md and skill files, so the larkbot runtime image must provide playwright-core and a Chrome/Chromium executable before Facebook browser automation can run.',
+        `Original error: ${message}`
+      ].join('\n')
+    );
+  }
 }
 
 async function runLogin(config) {
@@ -581,7 +630,7 @@ function writeDecisionRequest({ config, posts, runId, groupName, target }) {
 
 function loadDecisionFile(path) {
   if (!path) return null;
-  const absolute = resolve(ROOT, path);
+  const absolute = resolveWorkspacePath(path);
   if (!existsSync(absolute)) throw new Error(`Decision file not found: ${path}`);
   const parsed = JSON.parse(readFileSync(absolute, 'utf8'));
   if (!Array.isArray(parsed.decisions)) {
@@ -1484,7 +1533,7 @@ function uploadLarkReport(config, run) {
 async function runAgent(args, config) {
   const activeGroups = config.groups.filter((group) => group.enabled !== false);
   if (!activeGroups.length) {
-    throw new Error('No enabled groups. Edit skills/facebook-lead-workflow/references/agent.config.json and enable at least one group.');
+    throw new Error('No enabled groups. Edit references/agent.config.json in this skill and enable at least one group.');
   }
 
   const externalDecisionResult = loadDecisionFile(args.decisions);
@@ -1637,7 +1686,7 @@ async function runAgent(args, config) {
   ensureDir('state/runs');
   run.reportPath = `reports/${args.date}.md`;
   run.statePath = `state/runs/${run.runId}.json`;
-  writeFileSync(resolve(ROOT, run.reportPath), formatReport(run));
+  writeFileSync(resolveWorkspacePath(run.reportPath), formatReport(run));
 
   if (!args.skipLarkUpload) {
     try {

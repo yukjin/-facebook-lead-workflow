@@ -11,6 +11,8 @@ description: Facebook 招聘群每日获客工作流。用于执行当前项目 
 
 ## 工作流
 
+本地项目运行：
+
 ```bash
 npm run login
 npm run dry-run
@@ -18,14 +20,23 @@ npm run dry-run -- --decisions state/tmp/decisions-YYYY-MM-DD.json
 npm run daily -- --decisions state/tmp/decisions-YYYY-MM-DD.json
 ```
 
-先确认 `skills/facebook-lead-workflow/references/agent.config.json` 已存在并填入真实群组。未登录时运行 `login`。每日先跑 `dry-run` 采集候选帖并生成 `reports/YYYY-MM-DD.md` 和 `state/tmp/decision-request-*.json`；按请求里的 `schema` 生成 `state/tmp/decisions-YYYY-MM-DD.json`；再带决策文件复跑预览。只有用户明确要真实评论时，才运行 `daily -- --decisions ...`。`npm run daily` 不带 `--decisions` 只会生成新的决策请求，不会发布评论。
+larkbot 云端运行时没有根目录 `package.json`，直接调用 skill 内脚本：
+
+```bash
+node .agents/skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --dry-run
+node .agents/skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --dry-run --decisions state/tmp/decisions-YYYY-MM-DD.json
+node .agents/skills/facebook-lead-workflow/scripts/facebook-lead-agent.mjs --post --decisions state/tmp/decisions-YYYY-MM-DD.json
+```
+
+先确认 skill 内的 `references/agent.config.json` 已存在并填入真实群组。未登录时运行 `login`。每日先跑 `dry-run` 采集候选帖并生成 `reports/YYYY-MM-DD.md` 和 `state/tmp/decision-request-*.json`；按请求里的 `schema` 生成 `state/tmp/decisions-YYYY-MM-DD.json`；再带决策文件复跑预览。只有用户明确要真实评论时，才运行真实发布命令。不带 `--decisions` 只会生成新的决策请求，不会发布评论。
 
 配置中的 `posting.targetCommentsPerDay` 是每日尽量达成的评论目标；`posting.maxCommentsPerDay` 仍是不能突破的硬安全上限，目标必须小于等于上限。目标驱动只会加深候选采集和决策覆盖，不会降低 `minConfidence`、接受中高风险或评论不支持的页面类型。
 
 ## 规则
 
-- 以 `skills/facebook-lead-workflow/references/agent.config.json` 作为群组链接、目标链接、语言行为和限频的唯一配置来源。
+- 以 skill 内的 `references/agent.config.json` 作为群组链接、目标链接、语言行为和限频的唯一配置来源。
 - 保持 `state/` 私密；里面包含浏览器 profile、已见帖子状态、评论历史和运行日志。
+- larkbot 只上传 `AGENTS.md` 和 skill；不要依赖根目录 `package.json`、`config/` 或本地 `node_modules`。
 - 默认只回复招聘方/雇主发的招聘帖，不回复求职者找工作帖，除非配置和需求明确调整。
 - 真实评论前必须先执行每日目标、全局硬上限和单群每日限频。
 - `scan.candidatesPerTargetComment` 控制目标模式下的候选倍率；扫描仍受 `scan.maxPostsPerGroup`、`scan.scrollPasses`、账号权限和页面可见性限制。
@@ -58,7 +69,7 @@ npm run daily -- --decisions state/tmp/decisions-YYYY-MM-DD.json
 
 ## 调试
 
-优先使用 npm scripts。需要复测时追加 `--date YYYY-MM-DD` 固定日期，`--max-posts N` 临时降低全局评论上限，或 `--skip-lark-upload` 跳过飞书上传。
+本地优先使用 npm scripts；larkbot 云端使用 skill 内脚本。需要复测时追加 `--date YYYY-MM-DD` 固定日期，`--max-posts N` 临时降低全局评论上限，或 `--skip-lark-upload` 跳过飞书上传。
 
 ## 维护
 
